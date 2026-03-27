@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Unidad | LR MOTORS</title>
+    <style>
+        :root { --rojo: #B22222; --negro: #000000; --gris: #1A1A1A; --blanco: #ffffff; --whatsapp: #25D366; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--negro); color: var(--blanco); margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { width: 95%; max-width: 500px; padding: 20px; text-align: center; padding-bottom: 100px; }
+        img.logo { width: 140px; margin-bottom: 10px; }
+        h1 { font-size: 20px; color: var(--rojo); text-transform: uppercase; margin-bottom: 25px; }
+        
+        /* BUSCADOR */
+        .search-box { display: flex; gap: 8px; margin-bottom: 25px; }
+        input { flex: 1; padding: 12px; border-radius: 5px; border: 1px solid #333; background: #111; color: white; font-size: 16px; text-transform: uppercase; text-align: center; }
+        button.btn-buscar { padding: 12px 18px; background: var(--rojo); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        
+        /* RESULTADO */
+        #resultado { display: none; text-align: left; background: var(--gris); padding: 20px; border-radius: 10px; border-top: 4px solid var(--rojo); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .badge { display: inline-block; padding: 4px 12px; border-radius: 15px; font-size: 12px; font-weight: bold; margin-bottom: 10px; text-transform: uppercase; }
+        .card { background: #222; padding: 12px; border-radius: 6px; margin-bottom: 10px; border-left: 3px solid #444; }
+        .card .fecha { color: var(--rojo); font-weight: bold; font-size: 13px; }
+        .card .desc { font-size: 14px; color: #ccc; margin-top: 5px; white-space: pre-wrap; }
+        
+        /* BOTON WHATSAPP FLOTANTE MEJORADO */
+        .wsp-container { position: fixed; bottom: 25px; right: 25px; z-index: 999; }
+        .wsp-float { display: flex; align-items: center; justify-content: center; width: 65px; height: 65px; background-color: var(--whatsapp); border-radius: 50%; box-shadow: 0 4px 15px rgba(0,0,0,0.4); transition: all 0.3s ease; animation: pulse 2s infinite; }
+        .wsp-float img { width: 35px; height: 35px; }
+        .wsp-float:hover { transform: scale(1.1); background-color: #128C7E; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(37, 211, 102, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+        }
+
+        .loader { border: 3px solid #333; border-top: 3px solid var(--rojo); border-radius: 50%; width: 25px; height: 25px; animation: spin 1s linear infinite; display: none; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <img src="logo.png" alt="LR MOTORS" class="logo">
+    <h1>Estado de Unidad</h1>
+    
+    <div class="search-box">
+        <input type="text" id="patenteInput" placeholder="PATENTE (EJ: AF123JK)">
+        <button class="btn-buscar" onclick="buscar()">BUSCAR</button>
+    </div>
+
+    <div id="loader" class="loader"></div>
+    <div id="resultado"></div>
+</div>
+
+<div class="wsp-container">
+    <a href="https://wa.me/5493537556203?text=Hola%20LR%20MOTORS,%20estoy%20consultando%20por%20una%20unidad." 
+       id="wspLink" 
+       class="wsp-float" 
+       target="_blank">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" alt="WhatsApp">
+    </a>
+</div>
+
+<script>
+    async function buscar() {
+        const input = document.getElementById('patenteInput');
+        const pat = input.value.toUpperCase().trim();
+        const resDiv = document.getElementById('resultado');
+        const loader = document.getElementById('loader');
+        const wspLink = document.getElementById('wspLink');
+
+        if (!pat) return;
+        resDiv.style.display = 'none';
+        loader.style.display = 'block';
+
+        // Actualizar el mensaje de WhatsApp con la patente consultada
+        wspLink.href = `https://wa.me/5493537556203?text=Hola%20LR%20MOTORS,%20estoy%20consultando%20por%20la%20patente%20${pat}`;
+
+        try {
+            const resp = await fetch(`https://lr-motors-consulta-default-rtdb.firebaseio.com/vehiculos.json?nocache=${Date.now()}`);
+            const data = await resp.json();
+            loader.style.display = 'none';
+
+            if (data && data[pat]) {
+                const v = data[pat];
+                let color = v.estado.includes("VENCIDO") ? "#8B0000" : (v.estado.includes("AVISO") ? "#FFD700" : "#228B22");
+                let textColor = v.estado.includes("AVISO") ? "black" : "white";
+
+                let html = `
+                    <div class="badge" style="background:${color}; color:${textColor}">${v.estado}</div>
+                    <h2 style="margin:0; font-size:22px;">${v.marca} ${v.modelo}</h2>
+                    <p style="color:#888; margin:5px 0;">KM Actual: <b>${v.km}</b> | Próximo Service: <b>${v.proximo}</b></p>
+                    <hr style="border:0; border-top:1px solid #333; margin:15px 0;">
+                    <h3 style="color:var(--rojo); font-size:14px; text-transform:uppercase; letter-spacing:1px;">Historial de Mantenimiento</h3>
+                `;
+
+                if (v.historial) {
+                    const lista = Object.values(v.historial).sort((a, b) => {
+                        return new Date(b.fecha.split('-').reverse().join('/')) - new Date(a.fecha.split('-').reverse().join('/'));
+                    });
+
+                    lista.forEach(s => {
+                        html += `
+                            <div class="card">
+                                <div class="fecha">${s.fecha} — ${s.km} KM</div>
+                                <div class="desc">${s.trabajos}</div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html += `<p style="color:#555; font-size:13px; text-align:center;">No hay registros de servicios anteriores.</p>`;
+                }
+
+                resDiv.innerHTML = html;
+                resDiv.style.display = 'block';
+            } else {
+                alert("Unidad no encontrada. Verifique los datos ingresados.");
+            }
+        } catch (e) {
+            loader.style.display = 'none';
+            alert("Error de conexión con el servidor.");
+        }
+    }
+</script>
+
+</body>
+</html>
